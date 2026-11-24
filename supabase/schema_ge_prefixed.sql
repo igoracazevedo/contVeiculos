@@ -145,3 +145,6 @@ INSERT INTO public.ge_recargas (id, data_hora, data, placa, perc_inicial, perc_f
 INSERT INTO public.ge_recargas (id, data_hora, data, placa, perc_inicial, perc_final, kwa, valor, local, academia, user_email) VALUES ('d7c9f450-66c7-453a-9ea2-4f98f3a71c07', '05/10/2026 20:56:00', '05/10/2026', 'TID-5G50', 43.2, 77.1, 6.49, 12.92, '-3.736318, -38.490089', true, 'igoracazevedo@gmail.com') ON CONFLICT (id) DO NOTHING;
 INSERT INTO public.ge_recargas (id, data_hora, data, placa, perc_inicial, perc_final, kwa, valor, local, academia, user_email) VALUES ('5f7dfa7d-4841-4de7-a8d9-a15ab15c7b40', '15/10/2026 18:43:00', '15/10/2026', 'TID-5G50', 32, 40, 3, 6, '-3.736313, -38.490080', true, 'igoracazevedo@gmail.com') ON CONFLICT (id) DO NOTHING;
 INSERT INTO public.ge_recargas (id, data_hora, data, placa, perc_inicial, perc_final, kwa, valor, local, academia, user_email) VALUES ('2f095cc7-60ee-4e39-b56c-795899c44fb3', '19/10/2026 19:22:00', '19/10/2026', 'TID-5G50', 24, 70, 8.72, 18.99, '-3.784024, -38.482052', false, 'igoracazevedo@gmail.com') ON CONFLICT (id) DO NOTHING;
+
+-- 0.5.0: desativar veículo (some das telas e lançamentos, mantém o histórico)
+ALTER TABLE public.ge_veiculos ADD COLUMN IF NOT EXISTS ativo BOOLEAN NOT NULL DEFAULT true;

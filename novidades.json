@@ -1,5 +1,13 @@
 [
   {
+    "versao": "0.5.0",
+    "data": "2026-11-24",
+    "itens": [
+      "Agora dá para desativar um veículo (em Editar veículo, desmarque \"Veículo ativo\"). Ele some do resumo, dos filtros e dos lançamentos, mas o histórico fica guardado.",
+      "Os desativados aparecem no fim da tela Veículos, com o botão Reativar."
+    ]
+  },
+  {
     "versao": "0.4.0",
     "data": "2026-11-16",
     "itens": [

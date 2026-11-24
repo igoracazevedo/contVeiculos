@@ -18,6 +18,7 @@ import {
   Image as ImageIcon,
   Dumbbell,
   Zap,
+  Power,
   Search,
   Check,
   Sparkles,
@@ -45,6 +46,7 @@ export function FormVeiculo({
   const [foto, setFoto] = useState('');
   const [temAcademia, setTemAcademia] = useState(false);
   const [temCarregamento, setTemCarregamento] = useState(true);
+  const [ativo, setAtivo] = useState(true);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showConfirmDelete, setShowConfirmDelete] = useState(false);
@@ -74,6 +76,7 @@ export function FormVeiculo({
         setFoto(veiculoToEdit.foto || '');
         setTemAcademia(Boolean(veiculoToEdit.tem_academia));
         setTemCarregamento(veiculoToEdit.tem_carregamento !== false);
+        setAtivo(veiculoToEdit.ativo !== false);
       } else {
         setPlaca('');
         setMarca('');
@@ -81,6 +84,7 @@ export function FormVeiculo({
         setFoto('');
         setTemAcademia(false);
         setTemCarregamento(true);
+        setAtivo(true);
       }
       setError(null);
       setShowConfirmDelete(false);
@@ -153,6 +157,7 @@ export function FormVeiculo({
           foto: finalFoto || null,
           tem_academia: temCarregamento && temAcademia,
           tem_carregamento: temCarregamento,
+          ativo,
         },
         isEdit
       );
@@ -373,6 +378,31 @@ export function FormVeiculo({
               Se deixar em branco, o LitroWatt IAZ associa automaticamente uma foto pública e sem direitos autorais.
             </p>
           </div>
+
+          {/* VEÍCULO ATIVO: desativar esconde o veículo sem apagar o histórico */}
+          {veiculoToEdit && (
+            <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-[#1f1f1f] border border-slate-200 dark:border-[#2a2a2a]">
+              <label className="flex items-center justify-between cursor-pointer">
+                <div className="flex items-center gap-2.5">
+                  <div className={`p-2 rounded-xl ${ativo ? 'bg-lime-300/15 text-lime-600 dark:text-lime-300' : 'bg-slate-200 dark:bg-slate-800 text-slate-500'}`}>
+                    <Power className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <span className="text-xs font-bold text-slate-900 dark:text-slate-100 block">Veículo ativo</span>
+                    <span className="text-[10px] text-slate-500 block">
+                      Desmarque para desativar: some do resumo e dos lançamentos, mas o histórico fica guardado
+                    </span>
+                  </div>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={ativo}
+                  onChange={(e) => setAtivo(e.target.checked)}
+                  className="w-5 h-5 rounded-lg text-[#bef264] focus:ring-[#bef264] border-slate-300 dark:border-slate-600 cursor-pointer"
+                />
+              </label>
+            </div>
+          )}
 
           {/* TEM CARREGAMENTO (parte elétrica) */}
           <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-[#1f1f1f] border border-slate-200 dark:border-[#2a2a2a] space-y-2">

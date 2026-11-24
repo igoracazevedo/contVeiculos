@@ -73,6 +73,9 @@ export default function HomePage() {
 
   // Dados do banco Supabase
   const [veiculos, setVeiculos] = useState<Veiculo[]>([]);
+  // Desativados somem do resumo, dos filtros e dos lançamentos (o histórico continua guardado)
+  const veiculosAtivos = useMemo(() => veiculos.filter((v) => v.ativo !== false), [veiculos]);
+  const veiculosInativos = useMemo(() => veiculos.filter((v) => v.ativo === false), [veiculos]);
   const [abastecimentos, setAbastecimentos] = useState<Abastecimento[]>([]);
   const [recargas, setRecargas] = useState<Recarga[]>([]);
 
@@ -394,11 +397,13 @@ export default function HomePage() {
   useEffect(() => {
     if (typeof window !== 'undefined' && veiculos.length > 0) {
       const savedPlaca = localStorage.getItem('iaz_selected_placa');
-      if (savedPlaca && veiculos.some((v) => v.placa === savedPlaca)) {
+      if (savedPlaca && veiculosAtivos.some((v) => v.placa === savedPlaca)) {
         setSelectedPlaca(savedPlaca);
+      } else if (savedPlaca) {
+        setSelectedPlaca(null);
       }
     }
-  }, [veiculos]);
+  }, [veiculos, veiculosAtivos]);
 
   const handleSelectPlaca = (placa: string | null) => {
     setSelectedPlaca(placa);
@@ -419,8 +424,8 @@ export default function HomePage() {
       const v = veiculos.find((veic) => veic.placa === selectedPlaca);
       return Boolean(v?.tem_academia) && temCarregamento(v);
     }
-    return veiculos.some((v) => v.tem_academia && temCarregamento(v));
-  }, [veiculos, selectedPlaca]);
+    return veiculosAtivos.some((v) => v.tem_academia && temCarregamento(v));
+  }, [veiculos, veiculosAtivos, selectedPlaca]);
 
   // Parte elétrica (aba Energia, recargas, gráficos de kWh): só aparece se o veículo
   // selecionado tem carregamento; sem seleção, se pelo menos um veículo tiver.
@@ -429,8 +434,8 @@ export default function HomePage() {
     if (selectedPlaca) {
       return temCarregamento(veiculos.find((veic) => veic.placa === selectedPlaca));
     }
-    return veiculos.some((v) => temCarregamento(v));
-  }, [veiculos, selectedPlaca]);
+    return veiculosAtivos.some((v) => temCarregamento(v));
+  }, [veiculos, veiculosAtivos, selectedPlaca]);
 
   // Se a aba Energia ficou indisponível, volta para o resumo
   useEffect(() => {
@@ -448,14 +453,14 @@ export default function HomePage() {
 
   // Filtragem por placa caso selecionado
   const baseFilteredAbastecimentos = useMemo(() => {
-    if (!selectedPlaca) return abastecimentos;
+    if (!selectedPlaca) return abastecimentos.filter((a) => !veiculosInativos.some((v) => v.placa === a.placa));
     return abastecimentos.filter((a) => a.placa === selectedPlaca);
-  }, [abastecimentos, selectedPlaca]);
+  }, [abastecimentos, selectedPlaca, veiculosInativos]);
 
   const baseFilteredRecargas = useMemo(() => {
-    if (!selectedPlaca) return recargas;
+    if (!selectedPlaca) return recargas.filter((r) => !veiculosInativos.some((v) => v.placa === r.placa));
     return recargas.filter((r) => r.placa === selectedPlaca);
-  }, [recargas, selectedPlaca]);
+  }, [recargas, selectedPlaca, veiculosInativos]);
 
   // Filtragem opcional pelo seletor de período (ano e mês)
   const filteredAbastecimentos = useMemo(() => {
@@ -600,14 +605,17 @@ export default function HomePage() {
         tem_academia: data.tem_academia ?? false,
         tem_carregamento: data.tem_carregamento ?? true,
       };
+      // só manda "ativo" se a coluna já existe no banco (ou se for para desativar)
+      if (data.ativo === false || veiculos.some((v) => v.placa === data.placa && 'ativo' in v)) updatePayload.ativo = data.ativo !== false;
       if (currentEmail) updatePayload.user_email = currentEmail;
 
       const { error } = await supabase
         .from('ge_veiculos')
         .update(updatePayload)
         .eq('placa', data.placa as string);
-      if (error) throw error;
-      showToast('Veículo atualizado com sucesso!');
+      if (error) throw /ativo/.test(error.message) ? new Error('Falta rodar o SQL da coluna "ativo" no Supabase para poder desativar.') : error;
+      if (data.ativo === false && selectedPlaca === data.placa) setSelectedPlaca(null);
+      showToast(data.ativo === false ? `Veículo ${data.placa} desativado.` : 'Veículo atualizado com sucesso!');
     } else {
       const insertPayload: any = {
         placa: data.placa as string,
@@ -624,6 +632,17 @@ export default function HomePage() {
       if (error) throw error;
       showToast('Veículo cadastrado na sua conta!');
     }
+    await fetchData(true);
+  };
+
+  const handleAtivarVeiculo = async (placa: string, ativo: boolean) => {
+    const { error } = await supabase.from('ge_veiculos').update({ ativo }).eq('placa', placa);
+    if (error) {
+      showToast(/ativo/.test(error.message) ? 'Falta rodar o SQL da coluna "ativo" no Supabase.' : error.message);
+      return;
+    }
+    if (!ativo && selectedPlaca === placa) setSelectedPlaca(null);
+    showToast(ativo ? `Veículo ${placa} reativado.` : `Veículo ${placa} desativado.`);
     await fetchData(true);
   };
 
@@ -1083,7 +1102,7 @@ export default function HomePage() {
           </div>
 
           {/* Seleção de veículo em bolhas: Todos + cada veículo com foto e placa (como o filtro de pets do Pets Saúde) */}
-          {veiculos.length > 1 && (
+          {veiculosAtivos.length > 1 && (
             <div className="flex gap-2 overflow-x-auto -mx-4 sm:-mx-6 px-4 sm:px-6 pb-1 [scrollbar-width:none]" role="tablist" aria-label="Escolher veículo">
               <button
                 role="tab"
@@ -1096,7 +1115,7 @@ export default function HomePage() {
                 <Car className="w-4 h-4" />
                 Todos
               </button>
-              {veiculos.map((v) => {
+              {veiculosAtivos.map((v) => {
                 const ativo = selectedPlaca === v.placa;
                 return (
                   <button
@@ -1452,7 +1471,7 @@ export default function HomePage() {
                   <GraficosScreen
                     abastecimentos={baseFilteredAbastecimentos}
                     recargas={hasEletrico ? baseFilteredRecargas : []}
-                    veiculos={veiculos}
+                    veiculos={veiculosAtivos}
                     mostrarEnergia={hasEletrico}
                     selectedPlaca={selectedPlaca}
                     hideValues={hideValues}
@@ -1506,7 +1525,8 @@ export default function HomePage() {
                         Garagem Cadastrada
                       </span>
                       <p className="text-xs text-slate-500">
-                        {veiculos.length} {veiculos.length === 1 ? 'veículo ativo' : 'veículos ativos'}
+                        {veiculosAtivos.length} {veiculosAtivos.length === 1 ? 'veículo ativo' : 'veículos ativos'}
+                        {veiculosInativos.length > 0 && ` · ${veiculosInativos.length} desativado${veiculosInativos.length > 1 ? 's' : ''}`}
                       </p>
                     </div>
                     <button
@@ -1522,7 +1542,7 @@ export default function HomePage() {
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    {veiculos.map((v) => (
+                    {veiculosAtivos.map((v) => (
                       <CarCard
                         key={v.placa}
                         veiculo={v}
@@ -1541,6 +1561,37 @@ export default function HomePage() {
                       />
                     ))}
                   </div>
+
+                  {/* Desativados: ficam aqui só para consulta e para reativar */}
+                  {veiculosInativos.length > 0 && (
+                    <div className="space-y-3 pt-2">
+                      <span className="text-[11px] uppercase tracking-wide text-slate-500 font-bold block">Desativados</span>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        {veiculosInativos.map((v) => (
+                          <div key={v.placa} className="relative">
+                            <div className="opacity-50 grayscale pointer-events-none">
+                              <CarCard
+                                veiculo={v}
+                                abastecimentos={abastecimentos}
+                                recargas={recargas}
+                                isSelected={false}
+                                onSelect={() => {}}
+                                onEdit={() => {}}
+                                onDelete={handleDeleteVeiculo}
+                                hideValues={hideValues}
+                              />
+                            </div>
+                            <button
+                              onClick={() => handleAtivarVeiculo(v.placa, true)}
+                              className="absolute top-3 right-3 px-3 py-1.5 rounded-xl bg-[#bef264] hover:bg-[#d9f99d] text-black text-xs font-bold shadow-md active:scale-95"
+                            >
+                              Reativar
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                 </div>
               )}
             </div>
@@ -1563,7 +1614,7 @@ export default function HomePage() {
         isOpen={isFuelModalOpen}
         onClose={() => setIsFuelModalOpen(false)}
         abastecimentoToEdit={fuelToEdit}
-        veiculos={veiculos}
+        veiculos={veiculos.filter((v) => v.ativo !== false || v.placa === fuelToEdit?.placa)}
         defaultPlaca={selectedPlaca || undefined}
         onSave={handleSaveAbastecimento}
         onDelete={handleDeleteAbastecimento}
@@ -1573,7 +1624,7 @@ export default function HomePage() {
         isOpen={isRechargeModalOpen}
         onClose={() => setIsRechargeModalOpen(false)}
         recargaToEdit={rechargeToEdit}
-        veiculos={veiculos}
+        veiculos={veiculos.filter((v) => v.ativo !== false || v.placa === rechargeToEdit?.placa)}
         defaultPlaca={selectedPlaca || undefined}
         onSave={handleSaveRecarga}
         onDelete={handleDeleteRecarga}
