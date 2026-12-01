@@ -1,12 +1,14 @@
 'use client';
 
 import ComboInput from './ComboInput';
+import { MARCAS_VEICULOS, modelosDaMarca } from '@/lib/catalogoVeiculos';
 import React, { useState, useEffect } from 'react';
 import { Veiculo } from '@/types/database';
 import {
   getDefaultVehiclePhoto,
   getVehicleDisplayPhoto,
   searchPublicVehiclePhotos,
+  buscarFotoDoModelo,
   PublicPhotoResult,
 } from '@/lib/vehiclePhotos';
 import {
@@ -108,7 +110,7 @@ export function FormVeiculo({
     setSearchingPhotos(true);
     setShowPhotoPicker(true);
     try {
-      const results = await searchPublicVehiclePhotos(query);
+      const results = await searchPublicVehiclePhotos(query, marca.trim(), modelo.trim());
       setPublicPhotos(results);
     } catch (err: any) {
       console.error(err);
@@ -142,9 +144,11 @@ export function FormVeiculo({
     }
 
     // Se o usuário não colocou foto própria, busca automaticamente foto pública sem direitos autorais
+    // sem foto própria: procura uma foto do modelo exato; só cai na genérica se nada for achado
     let finalFoto = foto.trim();
     if (!finalFoto) {
-      finalFoto = getDefaultVehiclePhoto(marca.trim(), modelo.trim());
+      setLoading(true);
+      finalFoto = (await buscarFotoDoModelo(marca.trim(), modelo.trim())) || getDefaultVehiclePhoto(marca.trim(), modelo.trim());
     }
 
     try {
@@ -274,7 +278,7 @@ export function FormVeiculo({
 
               {publicPhotos.length === 0 && !searchingPhotos ? (
                 <p className="text-xs text-slate-500 py-2">
-                  Nenhuma imagem adicional encontrada. O app usará a imagem padrão de alta qualidade do modelo.
+                  Nenhuma foto deste modelo encontrada. Você pode colar o link de uma foto sua no campo abaixo.
                 </p>
               ) : (
                 <div className="grid grid-cols-3 gap-2 max-h-36 overflow-y-auto pt-1">
@@ -328,10 +332,10 @@ export function FormVeiculo({
                 Marca *
               </label>
               <ComboInput
-                placeholder="Ex: BYD, Caoa Chery"
+                placeholder="Ex: Geely, BYD"
                 value={marca}
                 onChange={setMarca}
-                options={['BYD', 'Caoa Chery', 'GWM', 'Toyota', 'Renault', 'Jeep', 'Volvo', 'Volkswagen', 'Chevrolet', 'Fiat']}
+                options={MARCAS_VEICULOS}
                 inputClassName="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-[#2a2a2a] bg-slate-50/50 dark:bg-[#1f1f1f] text-slate-900 dark:text-slate-100 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-[#bef264]"
               />
             </div>
@@ -341,10 +345,10 @@ export function FormVeiculo({
                 Modelo *
               </label>
               <ComboInput
-                placeholder="Ex: Song Pro, Tiggo 5x"
+                placeholder="Ex: EX5 EM-i, Song Pro"
                 value={modelo}
                 onChange={setModelo}
-                options={['Song Pro GS', 'Song Plus DM-i', 'Tiggo 5x Sport', 'Tiggo 7 Pro', 'Tiggo 8 Pro PHEV', 'Haval H6 HEV/PHEV', 'Dolphin EV', 'Seal EV', 'Corolla Cross Hybrid']}
+                options={modelosDaMarca(marca)}
                 inputClassName="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-[#2a2a2a] bg-slate-50/50 dark:bg-[#1f1f1f] text-slate-900 dark:text-slate-100 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-[#bef264]"
               />
             </div>

@@ -113,81 +113,116 @@ export interface PublicPhotoResult {
   source: string;
 }
 
+// Palavras de versão/acabamento que atrapalham a busca da foto (o modelo é o mesmo)
+const VERSOES = /\b(ULTRA|PRO|MAX|PREMIUM|PREMIER|LUXURY|SPORT|GS|GL|GT|PLUS|LIMITED|LTD|HIGHLINE|COMFORTLINE|TITANIUM|EXCLUSIVE)\b/i;
+
+/** Consultas da mais específica para a mais genérica: "Geely EX5 EM-i Ultra" → "Geely EX5 EM-i" → "Geely EX5" */
+function consultasDoModelo(marca: string, modelo: string): string[] {
+  const palavras = modelo.trim().split(/\s+/).filter(Boolean);
+  const lista: string[] = [];
+  for (let n = palavras.length; n >= 1; n--) {
+    const parte = palavras.slice(0, n);
+    // não corta só a versão se ela for parte do nome (ex.: "Song Plus"): corta do fim enquanto sobrar ao menos 1 palavra
+    lista.push(`${marca} ${parte.join(' ')}`.trim());
+  }
+  const semVersao = palavras.filter((p) => !VERSOES.test(p)).join(' ');
+  if (semVersao && !lista.includes(`${marca} ${semVersao}`.trim())) lista.splice(1, 0, `${marca} ${semVersao}`.trim());
+  return [...new Set(lista)];
+}
+
+const normalizar = (t: string) => t.toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Z0-9]/g, '');
+
+/** O título fala do mesmo carro? Exige a marca e a primeira palavra do modelo (ex.: "EX5", "TIGGO"). */
+function tituloCombina(titulo: string, marca: string, modelo: string): boolean {
+  const t = normalizar(titulo);
+  const tokenModelo = normalizar(modelo.trim().split(/\s+/)[0] || '');
+  const tokenMarca = normalizar(marca.trim().split(/\s+/).pop() || '');
+  return (!tokenModelo || t.includes(tokenModelo)) && (!tokenMarca || t.includes(tokenMarca) || t.includes(tokenModelo));
+}
+
+async function buscarWikipedia(consulta: string, lang: string): Promise<{ titulo: string; url: string }[]> {
+  const url = `https://${lang}.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch=${encodeURIComponent(
+    consulta
+  )}&gsrlimit=6&prop=pageimages&piprop=thumbnail&pithumbsize=800&format=json&origin=*`;
+  const res = await fetch(url);
+  if (!res.ok) return [];
+  const pages = Object.values((await res.json())?.query?.pages || {}) as any[];
+  return pages
+    .sort((a, b) => (a.index ?? 99) - (b.index ?? 99))
+    .filter((p) => p.thumbnail?.source)
+    .map((p) => ({ titulo: String(p.title || ''), url: String(p.thumbnail.source) }));
+}
+
+async function buscarCommons(consulta: string): Promise<{ titulo: string; url: string }[]> {
+  const url = `https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrsearch=${encodeURIComponent(
+    consulta + ' filetype:bitmap'
+  )}&gsrnamespace=6&gsrlimit=15&prop=imageinfo&iiprop=url&iiurlwidth=800&format=json&origin=*`;
+  const res = await fetch(url);
+  if (!res.ok) return [];
+  const pages = Object.values((await res.json())?.query?.pages || {}) as any[];
+  return pages
+    .sort((a, b) => (a.index ?? 99) - (b.index ?? 99))
+    .map((p) => {
+      const ii = p?.imageinfo?.[0];
+      const u = String(ii?.thumburl || ii?.url || '').split('?')[0].replace('http://', 'https://');
+      return { titulo: String(p.title || '').replace('File:', '').replace(/\.[^/.]+$/, ''), url: u };
+    })
+    .filter((x) => /\.(jpe?g|png|webp)$/i.test(x.url));
+}
+
 /**
- * Busca fotos públicas e sem direitos autorais via Wikimedia Commons e catálogo curado.
+ * Busca fotos do modelo exato (Wikipedia e Wikimedia Commons, licenças livres).
+ * Só aceita resultados cujo título traz a marca e o modelo; não completa com fotos genéricas.
  */
-export async function searchPublicVehiclePhotos(query: string): Promise<PublicPhotoResult[]> {
+export async function searchPublicVehiclePhotos(query: string, marcaInformada?: string, modeloInformado?: string): Promise<PublicPhotoResult[]> {
   const clean = query.trim();
   if (!clean) return [];
-
+  const marca = (marcaInformada ?? clean.split(/\s+/)[0]).trim();
+  const modelo = (modeloInformado ?? clean.split(/\s+/).slice(1).join(' ')).trim() || clean;
   const results: PublicPhotoResult[] = [];
-  const queryUpper = clean.toUpperCase();
+  const add = (url: string, title: string, source: string) => {
+    if (url && !results.some((r) => r.url === url)) results.push({ url, title, source });
+  };
 
-  // 1. Verificar correspondências no catálogo curado
+  // catálogo curado (modelos conhecidos)
+  const queryUpper = clean.toUpperCase();
   for (const [key, urls] of Object.entries(CURATED_PUBLIC_PHOTOS)) {
-    if (queryUpper.includes(key) || key.includes(queryUpper)) {
-      urls.forEach((u, i) => {
-        results.push({
-          url: u,
-          title: `${clean} - Opção ${i + 1}`,
-          source: 'Wikimedia / Unsplash (Livre)',
-        });
-      });
+    if (queryUpper.includes(key)) {
+      urls.filter((u) => u.includes('wikimedia')).forEach((u) => add(u, `${clean}`, 'Wikimedia (Livre)'));
       break;
     }
   }
 
-  // 2. Consulta à API oficial do Wikimedia Commons com CORS aberto
-  try {
-    const endpoint = `https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrsearch=${encodeURIComponent(
-      clean + ' car'
-    )}&gsrnamespace=6&prop=imageinfo&iiprop=url&iiurlwidth=800&format=json&origin=*`;
-
-    const res = await fetch(endpoint, { cache: 'no-cache' });
-    if (res.ok) {
-      const data = await res.json();
-      const pages = data?.query?.pages || {};
-
-      for (const pageId of Object.keys(pages)) {
-        const p = pages[pageId];
-        const ii = p?.imageinfo?.[0];
-        if (ii) {
-          // Limpar parâmetros de query (ex: ?utm_...) que quebravam validação de formato
-          const rawUrl = ii.thumburl || ii.url || '';
-          const cleanUrl = rawUrl.split('?')[0].replace('http://', 'https://');
-          const lower = cleanUrl.toLowerCase();
-
-          if (
-            (lower.endsWith('.jpg') ||
-              lower.endsWith('.jpeg') ||
-              lower.endsWith('.png') ||
-              lower.endsWith('.webp')) &&
-            !results.some((r) => r.url === cleanUrl)
-          ) {
-            results.push({
-              url: cleanUrl,
-              title: p.title?.replace('File:', '').replace(/\.[^/.]+$/, '') || clean,
-              source: 'Wikimedia Commons (Domínio Público)',
-            });
-          }
-        }
-        if (results.length >= 8) break;
-      }
-    }
-  } catch (err) {
-    console.warn('Erro ao consultar Wikimedia Commons:', err);
+  for (const consulta of consultasDoModelo(marca, modelo)) {
+    if (results.length >= 8) break;
+    const [wikiEn, wikiPt, commons] = await Promise.all([
+      buscarWikipedia(consulta, 'en').catch(() => []),
+      buscarWikipedia(consulta, 'pt').catch(() => []),
+      buscarCommons(consulta).catch(() => []),
+    ]);
+    // Wikipedia: a busca já casa com o texto do artigo (ex.: "EX5 EM-i" é vendido lá fora com outro nome),
+    // então basta o artigo ser de um carro da marca (e não a página da própria marca, que traz o logotipo)
+    const marcaN = normalizar(marca);
+    [...wikiEn, ...wikiPt]
+      .filter((x) => {
+        const t = normalizar(x.titulo);
+        return tituloCombina(x.titulo, marca, modelo) || (marcaN && t.includes(marcaN) && t !== marcaN && !/LOGO|EMBLEM/.test(t));
+      })
+      .forEach((x) => add(x.url, x.titulo, 'Wikipedia (Livre)'));
+    commons
+      .filter((x) => tituloCombina(x.titulo, marca, modelo))
+      .forEach((x) => add(x.url, x.titulo, 'Wikimedia Commons (Livre)'));
   }
 
-  // 3. Adicionar fotos de alta definição garantidas do Unsplash Automotive
-  GENERIC_VEHICLE_PHOTOS.forEach((u, idx) => {
-    if (results.length < 6 && !results.some((r) => r.url === u)) {
-      results.push({
-        url: u,
-        title: `Carro Moderno ${idx + 1}`,
-        source: 'Unsplash (Livre de Direitos)',
-      });
-    }
-  });
+  return results.slice(0, 8);
+}
 
-  return results;
+/** Primeira foto encontrada do modelo exato, ou null se nada combinar. */
+export async function buscarFotoDoModelo(marca: string, modelo: string): Promise<string | null> {
+  try {
+    const r = await searchPublicVehiclePhotos(`${marca} ${modelo}`, marca, modelo);
+    return r[0]?.url ?? null;
+  } catch {
+    return null;
+  }
 }
