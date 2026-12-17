@@ -5,7 +5,7 @@
 export const CATALOGO_VEICULOS: Record<string, string[]> = {
   // Chinesas
   BYD: ['Dolphin', 'Dolphin Mini', 'Dolphin GS', 'Seal', 'Song Pro', 'Song Plus', 'Song Premium', 'King', 'Shark', 'Tan', 'Han', 'Yuan Plus', 'Yuan Pro', 'Seagull', 'Sealion 7'],
-  Geely: ['EX5', 'EX5 EM-i', 'EX5 EM-i Ultra', 'EX5 EM-i Pro', 'EX2', 'Galaxy E5', 'Galaxy Starship 7', 'Coolray', 'Monjaro'],
+  Geely: ['EX5', 'EX5 EM-i', 'EX5 EM-i Ultra', 'EX5 EM-i Max', 'EX5 EM-i Pro', 'EX2', 'Galaxy E5', 'Galaxy Starship 7', 'Coolray', 'Monjaro'],
   GWM: ['Haval H6', 'Haval H6 GT', 'Haval H9', 'Haval Jolion', 'Ora 03', 'Tank 300', 'Poer P30', 'Wey 07'],
   'Caoa Chery': ['Tiggo 5x', 'Tiggo 5x Sport', 'Tiggo 7', 'Tiggo 7 Pro', 'Tiggo 8', 'Tiggo 8 Pro PHEV', 'Arrizo 6', 'iCar'],
   Omoda: ['Omoda 5', 'Omoda E5', 'Omoda 7'],
@@ -53,4 +53,32 @@ export function modelosDaMarca(marca: string): string[] {
   const parcial = MARCAS_VEICULOS.filter((m) => alvo && m.toLowerCase().includes(alvo));
   if (parcial.length) return parcial.flatMap((m) => CATALOGO_VEICULOS[m]);
   return Object.values(CATALOGO_VEICULOS).flat();
+}
+
+/**
+ * Capacidade útil da bateria (kWh) dos modelos conhecidos, versões vendidas no Brasil.
+ * Modelo fora da lista: o usuário digita no cadastro do veículo.
+ */
+const BATERIA_KWH: Record<string, Record<string, number>> = {
+  Geely: { EX5: 60.2, 'EX5 EM-i': 18.4, 'EX5 EM-i Pro': 18.4, 'EX5 EM-i Max': 18.4, 'EX5 EM-i Ultra': 29.8, EX2: 39.4 },
+  BYD: { Dolphin: 44.9, 'Dolphin Mini': 38, Seal: 82.5, 'Song Plus': 18.3, 'Yuan Plus': 60.5, Han: 85.4, Shark: 29.6 },
+  Renault: { 'Kwid E-Tech': 26.8, 'Megane E-Tech': 60 },
+  Nissan: { Leaf: 40 },
+  Fiat: { '500e': 42 },
+  Chevrolet: { 'Bolt EV': 65 },
+};
+
+const normaliza = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+
+/** Bateria (kWh) do modelo cadastrado; null se o modelo não estiver na lista. */
+export function bateriaDoModelo(marca: string, modelo: string): number | null {
+  const chave = Object.keys(BATERIA_KWH).find((m) => normaliza(m) === normaliza(marca));
+  if (!chave) return null;
+  const alvo = normaliza(modelo);
+  const lista = Object.entries(BATERIA_KWH[chave]);
+  const exato = lista.find(([m]) => normaliza(m) === alvo);
+  if (exato) return exato[1];
+  // ex.: "EX5 EM-i Ultra 2026" -> o nome conhecido mais longo contido no digitado
+  const contido = lista.filter(([m]) => (' ' + alvo + ' ').includes(' ' + normaliza(m) + ' ')).sort((a, b) => b[0].length - a[0].length)[0];
+  return contido ? contido[1] : null;
 }

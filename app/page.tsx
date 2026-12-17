@@ -608,11 +608,18 @@ export default function HomePage() {
       // só manda "ativo" se a coluna já existe no banco (ou se for para desativar)
       if (data.ativo === false || veiculos.some((v) => v.placa === data.placa && 'ativo' in v)) updatePayload.ativo = data.ativo !== false;
       if (currentEmail) updatePayload.user_email = currentEmail;
+      if ('bateria_kwh' in data) updatePayload.bateria_kwh = data.bateria_kwh ?? null;
 
-      const { error } = await supabase
+      let { error } = await supabase
         .from('ge_veiculos')
         .update(updatePayload)
         .eq('placa', data.placa as string);
+      // banco ainda sem a coluna da bateria: salva o resto
+      if (error && /bateria_kwh/.test(error.message)) {
+        delete updatePayload.bateria_kwh;
+        ({ error } = await supabase.from('ge_veiculos').update(updatePayload).eq('placa', data.placa as string));
+        if (!error) showToast('Falta rodar o SQL da coluna da bateria no Supabase.', 'error');
+      }
       if (error) throw /ativo/.test(error.message) ? new Error('Falta rodar o SQL da coluna "ativo" no Supabase para poder desativar.') : error;
       if (data.ativo === false && selectedPlaca === data.placa) setSelectedPlaca(null);
       showToast(data.ativo === false ? `Veículo ${data.placa} desativado.` : 'Veículo atualizado com sucesso!');
@@ -626,9 +633,14 @@ export default function HomePage() {
         tem_carregamento: data.tem_carregamento ?? true,
         user_email: currentEmail,
         user_id: currentUserId,
+        bateria_kwh: data.bateria_kwh ?? null,
       };
 
-      const { error } = await supabase.from('ge_veiculos').insert([insertPayload]);
+      let { error } = await supabase.from('ge_veiculos').insert([insertPayload]);
+      if (error && /bateria_kwh/.test(error.message)) {
+        delete insertPayload.bateria_kwh;
+        ({ error } = await supabase.from('ge_veiculos').insert([insertPayload]));
+      }
       if (error) throw error;
       showToast('Veículo cadastrado na sua conta!');
     }

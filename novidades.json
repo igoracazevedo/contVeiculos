@@ -1,5 +1,13 @@
 [
   {
+    "versao": "0.7.0",
+    "data": "2026-12-17",
+    "itens": [
+      "Novo campo Bateria (kWh) no cadastro do veículo, preenchido sozinho pelo modelo (ex.: Geely EX5 EM-i Ultra = 29,8 kWh).",
+      "Na recarga, o app calcula a % inicial pela energia recebida e mostra quantos kWh o carro tinha e com quantos ficou."
+    ]
+  },
+  {
     "versao": "0.6.0",
     "data": "2026-12-01",
     "itens": [

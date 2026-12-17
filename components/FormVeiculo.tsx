@@ -1,7 +1,7 @@
 'use client';
 
 import ComboInput from './ComboInput';
-import { MARCAS_VEICULOS, modelosDaMarca } from '@/lib/catalogoVeiculos';
+import { MARCAS_VEICULOS, modelosDaMarca, bateriaDoModelo } from '@/lib/catalogoVeiculos';
 import React, { useState, useEffect } from 'react';
 import { Veiculo } from '@/types/database';
 import {
@@ -49,6 +49,8 @@ export function FormVeiculo({
   const [temAcademia, setTemAcademia] = useState(false);
   const [temCarregamento, setTemCarregamento] = useState(true);
   const [ativo, setAtivo] = useState(true);
+  const [bateria, setBateria] = useState('');
+  const [bateriaManual, setBateriaManual] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showConfirmDelete, setShowConfirmDelete] = useState(false);
@@ -79,6 +81,8 @@ export function FormVeiculo({
         setTemAcademia(Boolean(veiculoToEdit.tem_academia));
         setTemCarregamento(veiculoToEdit.tem_carregamento !== false);
         setAtivo(veiculoToEdit.ativo !== false);
+        setBateria(veiculoToEdit.bateria_kwh ? String(veiculoToEdit.bateria_kwh).replace('.', ',') : '');
+        setBateriaManual(Boolean(veiculoToEdit.bateria_kwh));
       } else {
         setPlaca('');
         setMarca('');
@@ -87,6 +91,8 @@ export function FormVeiculo({
         setTemAcademia(false);
         setTemCarregamento(true);
         setAtivo(true);
+        setBateria('');
+        setBateriaManual(false);
       }
       setError(null);
       setShowConfirmDelete(false);
@@ -94,6 +100,13 @@ export function FormVeiculo({
       setShowPhotoPicker(false);
     }
   }, [veiculoToEdit, isOpen]);
+
+  // bateria sugerida pelo modelo (até o usuário digitar outra)
+  const bateriaSugerida = bateriaDoModelo(marca, modelo);
+  useEffect(() => {
+    if (!bateriaManual) setBateria(bateriaSugerida ? String(bateriaSugerida).replace('.', ',') : '');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [bateriaSugerida, bateriaManual]);
 
   if (!isOpen) return null;
 
@@ -162,6 +175,7 @@ export function FormVeiculo({
           tem_academia: temCarregamento && temAcademia,
           tem_carregamento: temCarregamento,
           ativo,
+          bateria_kwh: temCarregamento && parseFloat(bateria.replace(',', '.')) > 0 ? parseFloat(bateria.replace(',', '.')) : null,
         },
         isEdit
       );
@@ -432,6 +446,32 @@ export function FormVeiculo({
               />
             </label>
           </div>
+
+          {temCarregamento && (
+            <div className="space-y-1">
+              <label className="text-[11px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400 flex items-center justify-between">
+                <span>Bateria (kWh)</span>
+                {bateriaSugerida && bateriaManual && String(bateriaSugerida).replace('.', ',') !== bateria && (
+                  <button type="button" onClick={() => setBateriaManual(false)} className="text-[10px] text-[#bef264] hover:underline">
+                    Usar a do modelo ({String(bateriaSugerida).replace('.', ',')} kWh)
+                  </button>
+                )}
+              </label>
+              <input
+                type="text"
+                inputMode="decimal"
+                placeholder="Ex: 29,8"
+                value={bateria}
+                onChange={(e) => (setBateriaManual(true), setBateria(e.target.value))}
+                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-[#2a2a2a] bg-slate-50/50 dark:bg-[#1f1f1f] text-slate-900 dark:text-slate-100 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-[#bef264]"
+              />
+              <p className="text-[10px] text-slate-400">
+                {bateriaSugerida && !bateriaManual
+                  ? 'Preenchida pelo modelo. Usada para calcular quanta energia o carro tinha em cada recarga.'
+                  : 'Capacidade útil da bateria. Usada para calcular quanta energia o carro tinha em cada recarga.'}
+              </p>
+            </div>
+          )}
 
           {/* CONFIGURAÇÃO DO ITEM ACADEMIA (NOVO REQUISITO) */}
           {temCarregamento && (

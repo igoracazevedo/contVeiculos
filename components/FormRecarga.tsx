@@ -50,6 +50,8 @@ export function FormRecarga({
   const [valorMasked, setValorMasked] = useState<string>('');
   const [local, setLocal] = useState('');
   const [academia, setAcademia] = useState(false);
+  // % inicial calculada pela energia recebida (até o usuário digitar a dele)
+  const [inicialManual, setInicialManual] = useState(false);
 
   const [loading, setLoading] = useState(false);
   const [gettingLocation, setGettingLocation] = useState(false);
@@ -82,12 +84,15 @@ export function FormRecarga({
         );
         setLocal(recargaToEdit.local || '');
         setAcademia(Boolean(recargaToEdit.academia));
+        setInicialManual(true);
       } else {
         const eletricos = veiculos.filter((v) => v.tem_carregamento !== false);
         const initialPlaca = defaultPlaca || (eletricos.length > 0 ? eletricos[0].placa : '');
         setPlaca(initialPlaca);
         setDataHora(dateToInputDateTime(new Date().toISOString()));
-        setPercInicial('20');
+        const bat = veiculos.find((v) => v.placa === initialPlaca)?.bateria_kwh;
+        setPercInicial(bat ? '' : '20');
+        setInicialManual(!bat);
         setPercFinal('100');
         setKwa('');
         setValorMasked('0,00');
@@ -99,9 +104,26 @@ export function FormRecarga({
     }
   }, [recargaToEdit, isOpen]);
 
+  // energia na bateria: inicial = final − kWh recebidos / capacidade
+  const bateriaKwh = Number(veiculos.find((v) => v.placa === placa)?.bateria_kwh) || 0;
+  const numKwaCalc = parseFloat(kwa.replace(',', '.'));
+  const numFinalCalc = parseFloat(percFinal.replace(',', '.'));
+  const inicialCalculada =
+    bateriaKwh > 0 && numKwaCalc >= 0 && numFinalCalc >= 0 && numFinalCalc <= 100
+      ? Math.max(0, Math.round((numFinalCalc - (numKwaCalc / bateriaKwh) * 100) * 10) / 10)
+      : null;
+  useEffect(() => {
+    if (!isOpen || inicialManual || inicialCalculada === null) return;
+    setPercInicial(String(inicialCalculada));
+  }, [isOpen, inicialManual, inicialCalculada]);
+
   if (!isOpen) return null;
 
   const isEdit = Boolean(recargaToEdit);
+  const numInicialView = parseFloat(percInicial.replace(',', '.'));
+  const kwhAntes = bateriaKwh > 0 && numInicialView >= 0 ? (numInicialView / 100) * bateriaKwh : null;
+  const kwhDepois = bateriaKwh > 0 && numFinalCalc >= 0 ? (numFinalCalc / 100) * bateriaKwh : null;
+  const fmtKwh = (n: number) => n.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
   // Verifica se o veículo selecionado possui o recurso de academia habilitado
   const selectedVehicle = veiculos.find((v) => v.placa === placa);
@@ -288,7 +310,7 @@ export function FormRecarga({
                   max="100"
                   placeholder="20"
                   value={percInicial}
-                  onChange={(e) => setPercInicial(e.target.value)}
+                  onChange={(e) => (setInicialManual(true), setPercInicial(e.target.value))}
                   className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 text-sm font-bold text-center focus:outline-none focus:ring-2 focus:ring-[#bef264]"
                 />
               </div>
@@ -307,6 +329,26 @@ export function FormRecarga({
               </div>
             </div>
           </div>
+
+          {bateriaKwh > 0 ? (
+            <div className="p-3 rounded-2xl bg-blue-500/5 border border-blue-500/20 text-[11px] text-slate-600 dark:text-slate-300 space-y-1">
+              <div className="flex items-center justify-between gap-2">
+                <span>
+                  Tinha <b className="text-slate-900 dark:text-white">{kwhAntes !== null ? `${fmtKwh(kwhAntes)} kWh` : '—'}</b>
+                  {' · '}ficou com <b className="text-slate-900 dark:text-white">{kwhDepois !== null ? `${fmtKwh(kwhDepois)} kWh` : '—'}</b>
+                  <span className="text-slate-400"> (bateria de {fmtKwh(bateriaKwh)} kWh)</span>
+                </span>
+                {inicialManual && inicialCalculada !== null && String(inicialCalculada) !== percInicial && (
+                  <button type="button" onClick={() => setInicialManual(false)} className="shrink-0 text-[10px] font-semibold text-blue-600 dark:text-blue-400 hover:underline">
+                    Calcular ({String(inicialCalculada).replace('.', ',')}%)
+                  </button>
+                )}
+              </div>
+              {!inicialManual && <p className="text-[10px] text-slate-400">% inicial calculada pela energia recebida e pela % final (estimativa: não desconta a perda da recarga).</p>}
+            </div>
+          ) : (
+            <p className="text-[10px] text-slate-400 -mt-1">Informe o tamanho da bateria no cadastro do veículo para calcular a energia que o carro tinha.</p>
+          )}
 
           {/* Energia (kWh) e Valor Total (R$) com Máscara Brasileira */}
           <div className="grid grid-cols-2 gap-3">

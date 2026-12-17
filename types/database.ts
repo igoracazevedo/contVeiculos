@@ -32,6 +32,7 @@ export interface Veiculo {
   tem_academia?: boolean | null;
   tem_carregamento?: boolean | null; // false = só combustível (esconde a parte elétrica)
   ativo?: boolean | null; // false = desativado (some das telas e dos lançamentos; os dados ficam guardados)
+  bateria_kwh?: number | null; // capacidade útil da bateria (calcula a energia que o carro tinha na recarga)
   user_id?: string | null;
   user_email?: string | null;
   created_at?: string;
