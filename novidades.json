@@ -1,5 +1,13 @@
 [
   {
+    "versao": "0.7.1",
+    "data": "2026-12-17",
+    "itens": [
+      "A % da bateria na recarga aceita casas decimais (ex.: 53,7).",
+      "Embaixo do valor da recarga aparece a tarifa paga por kWh."
+    ]
+  },
+  {
     "versao": "0.7.0",
     "data": "2026-12-17",
     "itens": [

@@ -74,8 +74,8 @@ export function FormRecarga({
       if (recargaToEdit) {
         setPlaca(recargaToEdit.placa);
         setDataHora(dateToInputDateTime(recargaToEdit.data_hora || recargaToEdit.data));
-        setPercInicial(String(recargaToEdit.perc_inicial ?? ''));
-        setPercFinal(String(recargaToEdit.perc_final ?? ''));
+        setPercInicial(String(recargaToEdit.perc_inicial ?? '').replace('.', ','));
+        setPercFinal(String(recargaToEdit.perc_final ?? '').replace('.', ','));
         setKwa(String(recargaToEdit.kwa ?? ''));
         setValorMasked(
           recargaToEdit.valor !== undefined && recargaToEdit.valor !== null
@@ -114,7 +114,7 @@ export function FormRecarga({
       : null;
   useEffect(() => {
     if (!isOpen || inicialManual || inicialCalculada === null) return;
-    setPercInicial(String(inicialCalculada));
+    setPercInicial(String(inicialCalculada).replace('.', ','));
   }, [isOpen, inicialManual, inicialCalculada]);
 
   if (!isOpen) return null;
@@ -123,6 +123,8 @@ export function FormRecarga({
   const numInicialView = parseFloat(percInicial.replace(',', '.'));
   const kwhAntes = bateriaKwh > 0 && numInicialView >= 0 ? (numInicialView / 100) * bateriaKwh : null;
   const kwhDepois = bateriaKwh > 0 && numFinalCalc >= 0 ? (numFinalCalc / 100) * bateriaKwh : null;
+  const valorNum = parseCurrencyMask(valorMasked);
+  const tarifa = numKwaCalc > 0 && valorNum > 0 ? valorNum / numKwaCalc : null;
   const fmtKwh = (n: number) => n.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
   // Verifica se o veículo selecionado possui o recurso de academia habilitado
@@ -305,9 +307,8 @@ export function FormRecarga({
               <div className="space-y-1">
                 <span className="text-[10px] text-slate-500 font-medium">Bateria Inicial (%)</span>
                 <input
-                  type="number"
-                  min="0"
-                  max="100"
+                  type="text"
+                  inputMode="decimal"
                   placeholder="20"
                   value={percInicial}
                   onChange={(e) => (setInicialManual(true), setPercInicial(e.target.value))}
@@ -318,9 +319,8 @@ export function FormRecarga({
               <div className="space-y-1">
                 <span className="text-[10px] text-slate-500 font-medium">Bateria Final (%)</span>
                 <input
-                  type="number"
-                  min="0"
-                  max="100"
+                  type="text"
+                  inputMode="decimal"
                   placeholder="100"
                   value={percFinal}
                   onChange={(e) => setPercFinal(e.target.value)}
@@ -338,7 +338,7 @@ export function FormRecarga({
                   {' · '}ficou com <b className="text-slate-900 dark:text-white">{kwhDepois !== null ? `${fmtKwh(kwhDepois)} kWh` : '—'}</b>
                   <span className="text-slate-400"> (bateria de {fmtKwh(bateriaKwh)} kWh)</span>
                 </span>
-                {inicialManual && inicialCalculada !== null && String(inicialCalculada) !== percInicial && (
+                {inicialManual && inicialCalculada !== null && String(inicialCalculada) !== percInicial.replace(',', '.') && (
                   <button type="button" onClick={() => setInicialManual(false)} className="shrink-0 text-[10px] font-semibold text-blue-600 dark:text-blue-400 hover:underline">
                     Calcular ({String(inicialCalculada).replace('.', ',')}%)
                   </button>
@@ -381,6 +381,12 @@ export function FormRecarga({
                   className="w-full px-3.5 py-2.5 pl-9 rounded-xl border border-slate-200 dark:border-[#2a2a2a] bg-slate-50/50 dark:bg-[#1f1f1f] text-slate-900 dark:text-slate-100 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-[#bef264]"
                 />
               </div>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                Tarifa:{' '}
+                <b className="text-slate-900 dark:text-white">
+                  {tarifa !== null ? `${tarifa.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 2, maximumFractionDigits: 3 })}/kWh` : '—'}
+                </b>
+              </p>
             </div>
           </div>
 
