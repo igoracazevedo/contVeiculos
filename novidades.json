@@ -1,5 +1,13 @@
 [
   {
+    "versao": "0.8.0",
+    "data": "2026-12-26",
+    "itens": [
+      "Novo botão Importar: mande a foto ou o PDF do recibo de uma recarga ou abastecimento e o formulário já abre preenchido para você conferir.",
+      "Se a imagem tiver mais de uma recarga (como o histórico do app), você escolhe qual importar. O app avisa quando parece que ela já foi lançada."
+    ]
+  },
+  {
     "versao": "0.7.1",
     "data": "2026-12-17",
     "itens": [

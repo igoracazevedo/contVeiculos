@@ -3,6 +3,7 @@
 import ComboInput from './ComboInput';
 import React, { useState, useEffect } from 'react';
 import { Abastecimento, TipoGasolina, Veiculo, TIPOS_COMBUSTIVEL, NOME_COMBUSTIVEL } from '@/types/database';
+import type { ReciboLido } from '@/lib/lerRecibo';
 import {
   formatCurrency,
   formatNumber,
@@ -16,6 +17,8 @@ import { Fuel, X, Save, Trash2, MapPin, AlertCircle, Loader2, Gauge } from 'luci
 
 interface FormAbastecimentoProps {
   abastecimentoToEdit?: Abastecimento | null;
+  /** Dados lidos de um recibo importado (lançamento novo já preenchido) */
+  recibo?: ReciboLido | null;
   veiculos: Veiculo[];
   defaultPlaca?: string;
   isOpen: boolean;
@@ -26,6 +29,7 @@ interface FormAbastecimentoProps {
 
 export function FormAbastecimento({
   abastecimentoToEdit,
+  recibo,
   veiculos,
   defaultPlaca,
   isOpen,
@@ -74,12 +78,12 @@ export function FormAbastecimento({
       } else {
         const initialPlaca = defaultPlaca || (veiculos.length > 0 ? veiculos[0].placa : '');
         setPlaca(initialPlaca);
-        setDataHora(dateToInputDateTime(new Date().toISOString()));
-        setKm('');
-        setLitros('');
-        setValorMasked('0,00');
-        setTipoGasolina('COMUM');
-        setLocal('');
+        setDataHora(recibo ? recibo.dataHora || '' : dateToInputDateTime(new Date().toISOString()));
+        setKm(recibo?.km ? String(recibo.km) : '');
+        setLitros(recibo?.litros ? String(recibo.litros).replace('.', ',') : '');
+        setValorMasked(recibo?.valor ? formatCurrencyMask(Math.round(recibo.valor * 100)) : '0,00');
+        setTipoGasolina(recibo?.combustivel || 'COMUM');
+        setLocal(recibo?.local || '');
       }
       setError(null);
       setShowConfirmDelete(false);
@@ -87,6 +91,9 @@ export function FormAbastecimento({
   }, [abastecimentoToEdit, isOpen]);
 
   if (!isOpen) return null;
+
+  // o que o recibo não trouxe
+  const faltando = recibo ? [!recibo.dataHora && 'data', !recibo.temHora && recibo.dataHora && 'hora', !recibo.km && 'km', !recibo.litros && 'litros', !recibo.valor && 'valor', !recibo.combustivel && 'tipo de combustível'].filter(Boolean) : [];
 
   const isEdit = Boolean(abastecimentoToEdit);
 
@@ -127,6 +134,10 @@ export function FormAbastecimento({
 
     if (!placa) {
       setError('Selecione ou informe o veículo.');
+      return;
+    }
+    if (!dataHora) {
+      setError('Informe a data do abastecimento.');
       return;
     }
 
@@ -212,6 +223,13 @@ export function FormAbastecimento({
 
         {/* Formulário */}
         <form onSubmit={handleSubmit} className="p-5 space-y-4 overflow-y-auto">
+          {recibo && !isEdit && (
+            <div className="p-3 rounded-2xl bg-[#bef264]/10 border border-[#bef264]/30 text-slate-700 dark:text-slate-200 text-xs">
+              Lido do recibo. Confira antes de salvar
+              {faltando.length > 0 && <b> · falta preencher: {faltando.join(', ')}</b>}
+            </div>
+          )}
+
           {error && (
             <div className="p-3 rounded-2xl bg-rose-500/10 border border-rose-500/30 text-rose-600 dark:text-rose-400 text-xs flex items-center gap-2">
               <AlertCircle className="w-4 h-4 flex-shrink-0" />

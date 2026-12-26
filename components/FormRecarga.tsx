@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { Recarga, Veiculo } from '@/types/database';
+import type { ReciboLido } from '@/lib/lerRecibo';
 import {
   formatCurrency,
   formatNumber,
@@ -25,6 +26,8 @@ import {
 
 interface FormRecargaProps {
   recargaToEdit?: Recarga | null;
+  /** Dados lidos de um recibo importado (lançamento novo já preenchido) */
+  recibo?: ReciboLido | null;
   veiculos: Veiculo[];
   defaultPlaca?: string;
   isOpen: boolean;
@@ -35,6 +38,7 @@ interface FormRecargaProps {
 
 export function FormRecarga({
   recargaToEdit,
+  recibo,
   veiculos,
   defaultPlaca,
   isOpen,
@@ -89,14 +93,14 @@ export function FormRecarga({
         const eletricos = veiculos.filter((v) => v.tem_carregamento !== false);
         const initialPlaca = defaultPlaca || (eletricos.length > 0 ? eletricos[0].placa : '');
         setPlaca(initialPlaca);
-        setDataHora(dateToInputDateTime(new Date().toISOString()));
+        setDataHora(recibo ? recibo.dataHora || '' : dateToInputDateTime(new Date().toISOString()));
         const bat = veiculos.find((v) => v.placa === initialPlaca)?.bateria_kwh;
         setPercInicial(bat ? '' : '20');
         setInicialManual(!bat);
         setPercFinal('100');
-        setKwa('');
-        setValorMasked('0,00');
-        setLocal('');
+        setKwa(recibo?.kwh ? String(recibo.kwh).replace('.', ',') : '');
+        setValorMasked(recibo?.valor ? formatCurrencyMask(Math.round(recibo.valor * 100)) : '0,00');
+        setLocal(recibo?.local || '');
         setAcademia(false);
       }
       setError(null);
@@ -118,6 +122,9 @@ export function FormRecarga({
   }, [isOpen, inicialManual, inicialCalculada]);
 
   if (!isOpen) return null;
+
+  // o que o recibo não trouxe
+  const faltando = recibo ? [!recibo.dataHora && 'data', !recibo.temHora && recibo.dataHora && 'hora', !recibo.kwh && 'energia', !recibo.valor && 'valor'].filter(Boolean) : [];
 
   const isEdit = Boolean(recargaToEdit);
   const numInicialView = parseFloat(percInicial.replace(',', '.'));
@@ -163,6 +170,10 @@ export function FormRecarga({
 
     if (!placa) {
       setError('Selecione o veículo da recarga.');
+      return;
+    }
+    if (!dataHora) {
+      setError('Informe a data da recarga.');
       return;
     }
 
@@ -258,6 +269,13 @@ export function FormRecarga({
 
         {/* Formulário */}
         <form onSubmit={handleSubmit} className="p-5 space-y-4 overflow-y-auto">
+          {recibo && !isEdit && (
+            <div className="p-3 rounded-2xl bg-[#bef264]/10 border border-[#bef264]/30 text-slate-700 dark:text-slate-200 text-xs">
+              Lido do recibo. Confira antes de salvar
+              {faltando.length > 0 && <b> · falta preencher: {faltando.join(', ')}</b>}
+            </div>
+          )}
+
           {error && (
             <div className="p-3 rounded-2xl bg-rose-500/10 border border-rose-500/30 text-rose-600 dark:text-rose-400 text-xs flex items-center gap-2">
               <AlertCircle className="w-4 h-4 flex-shrink-0" />

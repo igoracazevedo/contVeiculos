@@ -21,6 +21,8 @@ import { GraficosScreen } from '@/components/GraficosScreen';
 import { FormVeiculo } from '@/components/FormVeiculo';
 import { FormAbastecimento } from '@/components/FormAbastecimento';
 import { FormRecarga } from '@/components/FormRecarga';
+import ImportarRecibo from '@/components/ImportarRecibo';
+import type { ReciboLido } from '@/lib/lerRecibo';
 import { LoginScreen } from '@/components/LoginScreen';
 import { AccessBlockedScreen, BlockReason } from '@/components/AccessBlockedScreen';
 import { GerenciarUsuariosModal } from '@/components/GerenciarUsuariosModal';
@@ -52,6 +54,7 @@ import {
   BarChart3,
   Download,
   Filter,
+  FileUp,
 } from 'lucide-react';
 
 export type IazTab = 'resumo' | 'gasolina' | 'energia' | 'graficos' | 'academia' | 'veiculos';
@@ -119,6 +122,21 @@ export default function HomePage() {
 
   const [isRechargeModalOpen, setIsRechargeModalOpen] = useState(false);
   const [rechargeToEdit, setRechargeToEdit] = useState<Recarga | null>(null);
+
+  // Importação de recibo (foto ou PDF): os dados lidos abrem o formulário preenchido
+  const [isImportOpen, setIsImportOpen] = useState(false);
+  const [recibo, setRecibo] = useState<ReciboLido | null>(null);
+  const handleReciboLido = (r: ReciboLido) => {
+    setIsImportOpen(false);
+    setRecibo(r);
+    if (r.tipo === 'recarga') {
+      setRechargeToEdit(null);
+      setIsRechargeModalOpen(true);
+    } else {
+      setFuelToEdit(null);
+      setIsFuelModalOpen(true);
+    }
+  };
 
   // Inicialização de Tema e Preferências
   useEffect(() => {
@@ -1317,6 +1335,10 @@ export default function HomePage() {
                           >
                             + Recarregar
                           </button>
+                          <span>•</span>
+                          <button onClick={() => setIsImportOpen(true)} className="text-[11px] font-bold text-[#bef264] hover:underline">
+                            Importar
+                          </button>
                         </div>
                       </div>
 
@@ -1414,6 +1436,15 @@ export default function HomePage() {
                         Histórico por Ano e Mês
                       </span>
                     </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      onClick={() => setIsImportOpen(true)}
+                      title="Importar foto ou PDF do recibo"
+                      className="px-3 py-2 rounded-xl border border-slate-200 dark:border-[#2a2a2a] text-slate-700 dark:text-slate-200 text-xs font-bold flex items-center gap-1.5 hover:border-[#bef264]/50 transition-all active:scale-95"
+                    >
+                      <FileUp className="w-4 h-4" />
+                      <span>Importar</span>
+                    </button>
                     <button
                       onClick={() => {
                         setFuelToEdit(null);
@@ -1424,6 +1455,7 @@ export default function HomePage() {
                       <Plus className="w-4 h-4" />
                       <span>Novo Abastecimento</span>
                     </button>
+                    </div>
                   </div>
 
                   <HierarquiaAnoMes
@@ -1450,6 +1482,15 @@ export default function HomePage() {
                         Histórico de Recargas por Ano e Mês
                       </span>
                     </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      onClick={() => setIsImportOpen(true)}
+                      title="Importar foto ou PDF do recibo"
+                      className="px-3 py-2 rounded-xl border border-slate-200 dark:border-[#2a2a2a] text-slate-700 dark:text-slate-200 text-xs font-bold flex items-center gap-1.5 hover:border-[#bef264]/50 transition-all active:scale-95"
+                    >
+                      <FileUp className="w-4 h-4" />
+                      <span>Importar</span>
+                    </button>
                     <button
                       onClick={() => {
                         setRechargeToEdit(null);
@@ -1460,6 +1501,7 @@ export default function HomePage() {
                       <Plus className="w-4 h-4" />
                       <span>Nova Recarga</span>
                     </button>
+                    </div>
                   </div>
 
                   <HierarquiaAnoMes
@@ -1624,7 +1666,8 @@ export default function HomePage() {
 
       <FormAbastecimento
         isOpen={isFuelModalOpen}
-        onClose={() => setIsFuelModalOpen(false)}
+        onClose={() => (setIsFuelModalOpen(false), setRecibo(null))}
+        recibo={recibo?.tipo === 'abastecimento' ? recibo : null}
         abastecimentoToEdit={fuelToEdit}
         veiculos={veiculos.filter((v) => v.ativo !== false || v.placa === fuelToEdit?.placa)}
         defaultPlaca={selectedPlaca || undefined}
@@ -1634,12 +1677,21 @@ export default function HomePage() {
 
       <FormRecarga
         isOpen={isRechargeModalOpen}
-        onClose={() => setIsRechargeModalOpen(false)}
+        onClose={() => (setIsRechargeModalOpen(false), setRecibo(null))}
+        recibo={recibo?.tipo === 'recarga' ? recibo : null}
         recargaToEdit={rechargeToEdit}
         veiculos={veiculos.filter((v) => v.ativo !== false || v.placa === rechargeToEdit?.placa)}
         defaultPlaca={selectedPlaca || undefined}
         onSave={handleSaveRecarga}
         onDelete={handleDeleteRecarga}
+      />
+
+      <ImportarRecibo
+        isOpen={isImportOpen}
+        onClose={() => setIsImportOpen(false)}
+        recargas={recargas}
+        abastecimentos={abastecimentos}
+        onLido={handleReciboLido}
       />
 
       {isAdmin && (
