@@ -73,14 +73,13 @@ function acharValor(linhas: string[]): number | null {
 }
 
 function acharLocal(linhas: string[], tipo: ReciboLido['tipo']): string | null {
-  const limpar = (l: string) => l.replace(/^[^A-Za-zÀ-ÿ0-9]+/, '').replace(/^[a-zA-Z0-9]\s+(?=[A-ZÀ-Ý]{2})/, '').replace(/\s+/g, ' ').trim().slice(0, 80) || null;
+  const limpar = (l: string) => l.replace(/^[^A-Za-zÀ-ÿ0-9]+/, '').replace(/^[a-zA-Z0-9]\s+(?=[A-ZÀ-Ý]{2})/, '').replace(/\s+/g, ' ').trim().slice(0, 160) || null;
   if (tipo === 'recarga') {
     const i = linhas.findIndex((l) => /voc[eê] carregou com/i.test(l));
-    if (i >= 0 && linhas[i + 1]) return limpar(linhas[i + 1]);
-    // o nome do eletroposto fica na linha acima do endereço
     const e = linhas.findIndex((l) => /\bCEP\b|(?:^|\s)(?:Av\.|Avenida|Rua|Rod\.|Rodovia)\s/i.test(l));
-    if (e > 0 && !/\d,\d{2}|\*{3}/.test(linhas[e - 1])) return limpar(linhas[e - 1]);
-    return null;
+    // o nome do eletroposto fica depois de "Você carregou com" ou na linha acima do endereço
+    const nome = i >= 0 ? linhas[i + 1] : e > 0 && !/\d,\d{2}(?!\d)|\*{3}/.test(linhas[e - 1]) ? linhas[e - 1] : null;
+    return [nome && limpar(nome), e >= 0 && limpar(linhas[e])].filter(Boolean).join(', ') || null;
   }
   const p = linhas.find((l) => /\bposto\b|combust[ií]ve|petr[oó]leo/i.test(l) && !/gasolina|etanol/i.test(l));
   return p ? limpar(p) : null;

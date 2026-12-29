@@ -1,5 +1,13 @@
 [
   {
+    "versao": "0.10.1",
+    "data": "2026-12-29",
+    "itens": [
+      "O mapa agora aparece também quando o local é um endereço escrito, não só com a coordenada do GPS.",
+      "Recibo importado traz o endereço junto com o nome do eletroposto, para o mapa achar o lugar."
+    ]
+  },
+  {
     "versao": "0.10.0",
     "data": "2026-12-29",
     "itens": [

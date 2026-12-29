@@ -35,18 +35,26 @@ function ouvirVisao(cb: () => void) {
 }
 
 interface MiniMapaProps {
-  lat: number;
-  lng: number;
+  /** Sem coordenada, o mapa procura pelo endereço escrito em localName */
+  lat?: number;
+  lng?: number;
   localName?: string | null;
+}
+
+/** Parte que o mapa entende: a partir da rua, se o texto começar pelo nome do lugar */
+function paraBusca(texto: string): string {
+  const i = texto.search(/(?:^|[\s,(-])(?:av\.?|avenida|r\.|rua|rod\.?|rodovia|travessa|tv\.|alameda|pra[cç]a|estrada)\s/i);
+  return (i > 0 ? texto.slice(i + 1) : texto).trim();
 }
 
 export function MiniMapa({ lat, lng, localName }: MiniMapaProps) {
   const visao = useSyncExternalStore(ouvirVisao, lerVisao, () => 'satelite' as Visao);
   // local só com coordenada: mostra o endereço aproximado; com nome escrito, fica o nome
+  const temPonto = lat !== undefined && lng !== undefined;
   const soCoordenada = !localName || /^[\s\d.,;°-]+$/.test(localName);
   const [endereco, setEndereco] = useState<string | null>(null);
   useEffect(() => {
-    if (!soCoordenada) return;
+    if (!soCoordenada || lat === undefined || lng === undefined) return;
     let vivo = true;
     setEndereco(null);
     enderecoAproximado(lat, lng).then((e) => vivo && setEndereco(e));
@@ -55,14 +63,16 @@ export function MiniMapa({ lat, lng, localName }: MiniMapaProps) {
     };
   }, [lat, lng, soCoordenada]);
 
-  // Satélite do Google com nome das ruas (t=h)
-  const sateliteUrl = `https://www.google.com/maps?q=${lat},${lng}&t=h&z=18&hl=pt-BR&output=embed`;
+  const busca = temPonto ? `${lat},${lng}` : encodeURIComponent(paraBusca(localName ?? ''));
+  // Google: satélite com nome das ruas (t=h) ou mapa comum (t=m)
+  const google = (tipo: 'h' | 'm') => `https://www.google.com/maps?q=${busca}&t=${tipo}&z=${tipo === 'h' ? 18 : 16}&hl=pt-BR&output=embed`;
 
   // Bounding box para OpenStreetMap (+/- 0.003 graus dá um bom zoom urbano)
   const delta = 0.003;
-  const bbox = `${lng - delta}%2C${lat - delta}%2C${lng + delta}%2C${lat + delta}`;
-  const embedUrl = `https://www.openstreetmap.org/export/embed.html?bbox=${bbox}&layer=mapnik&marker=${lat}%2C${lng}`;
-  const googleMapsUrl = `https://www.google.com/maps/search/?api=1&query=${lat},${lng}`;
+  const mapaUrl = temPonto
+    ? `https://www.openstreetmap.org/export/embed.html?bbox=${lng - delta}%2C${lat - delta}%2C${lng + delta}%2C${lat + delta}&layer=mapnik&marker=${lat}%2C${lng}`
+    : google('m'); // o OpenStreetMap só abre com coordenada
+  const googleMapsUrl = `https://www.google.com/maps/search/?api=1&query=${busca}`;
 
   return (
     <div className="mt-2.5 rounded-lg border border-slate-800 bg-slate-950/60 overflow-hidden text-xs">
@@ -74,7 +84,7 @@ export function MiniMapa({ lat, lng, localName }: MiniMapaProps) {
               {endereco} <span className="text-[10px] text-slate-500">(aprox.)</span>
             </span>
           ) : (
-            <span>{localName || `${lat.toFixed(4)}, ${lng.toFixed(4)}`}</span>
+            <span>{localName}</span>
           )}
         </div>
         <div className="flex items-center justify-between gap-2">
@@ -113,8 +123,8 @@ export function MiniMapa({ lat, lng, localName }: MiniMapaProps) {
           scrolling="no"
           marginHeight={0}
           marginWidth={0}
-          src={visao === 'satelite' ? sateliteUrl : embedUrl}
-          className={`w-full h-full ${visao === 'satelite' ? '' : 'opacity-90 contrast-125 saturate-150 filter'}`}
+          src={visao === 'satelite' ? google('h') : mapaUrl}
+          className={`w-full h-full ${visao === 'satelite' || !temPonto ? '' : 'opacity-90 contrast-125 saturate-150 filter'}`}
           loading="lazy"
         />
       </div>

@@ -21,7 +21,6 @@ import {
   Calendar,
   Edit2,
   Trash2,
-  MapPin,
   Gauge,
   AlertCircle,
 } from 'lucide-react';
@@ -493,19 +492,7 @@ export function HierarquiaAnoMes({
                                   {/* Local e Mini-Mapa OpenStreetMap */}
                                   {item.local && (
                                     <div>
-                                      {!coords && (
-                                        <div className="flex items-center gap-1 text-[11px] text-slate-500 truncate">
-                                          <MapPin className="w-3 h-3 text-[#bef264] flex-shrink-0" />
-                                          <span className="truncate">{item.local}</span>
-                                        </div>
-                                      )}
-                                      {coords && (
-                                        <MiniMapa
-                                          lat={coords.lat}
-                                          lng={coords.lng}
-                                          localName={item.local}
-                                        />
-                                      )}
+                                      <MiniMapa lat={coords?.lat} lng={coords?.lng} localName={item.local} />
                                     </div>
                                   )}
                                 </div>
@@ -598,19 +585,7 @@ export function HierarquiaAnoMes({
                                   {/* Local e Mini-Mapa OpenStreetMap */}
                                   {item.local && (
                                     <div>
-                                      {!coords && (
-                                        <div className="flex items-center gap-1 text-[11px] text-slate-500 truncate">
-                                          <MapPin className="w-3 h-3 text-[#bef264] flex-shrink-0" />
-                                          <span className="truncate">{item.local}</span>
-                                        </div>
-                                      )}
-                                      {coords && (
-                                        <MiniMapa
-                                          lat={coords.lat}
-                                          lng={coords.lng}
-                                          localName={item.local}
-                                        />
-                                      )}
+                                      <MiniMapa lat={coords?.lat} lng={coords?.lng} localName={item.local} />
                                     </div>
                                   )}
                                 </div>

@@ -201,7 +201,7 @@ export function formatGoogleDriveUrl(url?: string | null): string {
  */
 export function parseCoordinates(local?: string | null): { lat: number; lng: number } | null {
   if (!local) return null;
-  const regex = /([-+]?[1-8]?\d(?:\.\d+)?|[-+]?90(?:\.0+)?),\s*([-+]?(?:180(?:\.0+)?|(?:1[0-7]\d|\d{1,2})(?:\.\d+)?))/;
+  const regex = /(?<![\d.])([-+]?[1-8]?\d\.\d+),\s*([-+]?(?:1[0-7]\d|\d{1,2})\.\d+)/;
   const match = local.match(regex);
   if (match) {
     const lat = parseFloat(match[1]);
