@@ -1,5 +1,13 @@
 [
   {
+    "versao": "0.10.0",
+    "data": "2026-12-29",
+    "itens": [
+      "O mapa das recargas e abastecimentos agora abre em visão de satélite, com o nome das ruas. Dá para voltar para o mapa comum no próprio cartão, e o app lembra a sua escolha.",
+      "No lugar da coordenada, o mapa mostra o endereço aproximado do local."
+    ]
+  },
+  {
     "versao": "0.9.1",
     "data": "2026-12-29",
     "itens": [
