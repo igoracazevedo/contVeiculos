@@ -905,7 +905,8 @@ export default function HomePage() {
       {/* =========================================================================
           1. TOPO AZUL-MARINHO (#0a0a0a, pb-7)
          ========================================================================= */}
-      <header className="text-white pt-[max(env(safe-area-inset-top),16px)] pb-3 px-4 sm:px-6 relative z-30">
+      {/* com o menu do perfil aberto o topo sobe de camada: main (z-30) e barra de baixo (z-40) ficam atrás */}
+      <header className={`text-white pt-[max(env(safe-area-inset-top),16px)] pb-3 px-4 sm:px-6 relative ${isProfileOpen ? 'z-[45]' : 'z-30'}`}>
         <div className="max-w-5xl mx-auto flex items-center justify-between">
           {/* Esquerda: Avatar do usuário (+ pill com primeiro nome no >=sm) */}
           <div className="relative">
@@ -969,7 +970,7 @@ export default function HomePage() {
                 <div className="space-y-1 text-xs">
                   <div className="flex items-center justify-between py-1 text-slate-300">
                     <span>Versão do App:</span>
-                    <span className="font-mono text-white font-bold">LitroWatt v1.2.0</span>
+                    <span className="font-mono text-white font-bold">LitroWatt v{process.env.NEXT_PUBLIC_APP_VERSION}</span>
                   </div>
 
                   {isAdmin && (

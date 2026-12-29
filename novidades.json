@@ -1,5 +1,12 @@
 [
   {
+    "versao": "0.9.1",
+    "data": "2026-12-29",
+    "itens": [
+      "O menu do seu perfil (ícone no topo) agora abre na frente do app, e mostra a versão certa."
+    ]
+  },
+  {
     "versao": "0.9.0",
     "data": "2026-12-29",
     "itens": [
