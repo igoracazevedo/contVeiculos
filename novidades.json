@@ -1,5 +1,13 @@
 [
   {
+    "versao": "0.9.0",
+    "data": "2026-12-29",
+    "itens": [
+      "O app agora estima quantos km o carro rodou só no elétrico: aparece no Resumo, em cada mês e em cada recarga da tela de Energia.",
+      "A conta usa o quanto a bateria baixou entre uma recarga e outra e a autonomia elétrica do carro, que dá para ajustar no cadastro do veículo."
+    ]
+  },
+  {
     "versao": "0.8.0",
     "data": "2026-12-26",
     "itens": [

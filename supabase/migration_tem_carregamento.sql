@@ -11,3 +11,7 @@ notify pgrst, 'reload schema';
 -- 0.7.0: tamanho da bateria do veículo (kWh)
 alter table public.ge_veiculos add column if not exists bateria_kwh numeric;
 notify pgrst, 'reload schema';
+
+-- 0.9.0: autonomia só no elétrico (km com a bateria cheia); vazio = a do modelo
+alter table public.ge_veiculos add column if not exists autonomia_eletrica numeric;
+notify pgrst, 'reload schema';

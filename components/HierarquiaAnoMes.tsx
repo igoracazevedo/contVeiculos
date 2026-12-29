@@ -30,6 +30,8 @@ interface HierarquiaAnoMesProps {
   mode: 'gasolina' | 'energia' | 'academia';
   abastecimentos?: Abastecimento[];
   recargas?: Recarga[];
+  /** Km estimados no elétrico antes de cada recarga (id -> km) */
+  kmEletrico?: Map<string, number>;
   onEditAbastecimento?: (item: Abastecimento) => void;
   onDeleteAbastecimento?: (id: string) => void;
   onEditRecarga?: (item: Recarga) => void;
@@ -58,6 +60,7 @@ export function HierarquiaAnoMes({
   mode,
   abastecimentos = [],
   recargas = [],
+  kmEletrico,
   onEditAbastecimento,
   onDeleteAbastecimento,
   onEditRecarga,
@@ -346,6 +349,11 @@ export function HierarquiaAnoMes({
                                 {mode === 'gasolina' ? 'L' : 'kWh'}
                               </span>
                             </div>
+                            {mode === 'energia' && monthGroup.items.some((r: any) => kmEletrico?.has(r.id)) && (
+                              <p className="text-[11px] font-semibold text-blue-600 dark:text-blue-400">
+                                ≈ {formatNumber(monthGroup.items.reduce((acc: number, r: any) => acc + (kmEletrico!.get(r.id) ?? 0), 0), 0, 0)} km no elétrico
+                              </p>
+                            )}
                           </div>
                         </div>
 
@@ -577,10 +585,15 @@ export function HierarquiaAnoMes({
                                   <div className="flex items-center justify-between text-[11px] text-slate-500 pt-0.5">
                                     <span className="flex items-center gap-1 font-medium text-blue-600 dark:text-blue-400">
                                       <Zap className="w-3 h-3" />
-                                      Carga: +{Math.max(0, (item.perc_final || 0) - (item.perc_inicial || 0))}%
+                                      Carga: +{Math.round(Math.max(0, (item.perc_final || 0) - (item.perc_inicial || 0)) * 10) / 10}%
                                     </span>
                                     <span>{formatDateTimeBR(item.data_hora || item.data)}</span>
                                   </div>
+                                  {mode === 'energia' && kmEletrico?.has(item.id) && (
+                                    <p className="text-[11px] text-slate-500">
+                                      ≈ {formatNumber(kmEletrico.get(item.id)!, 0, 0)} km no elétrico desde a recarga anterior
+                                    </p>
+                                  )}
 
                                   {/* Local e Mini-Mapa OpenStreetMap */}
                                   {item.local && (

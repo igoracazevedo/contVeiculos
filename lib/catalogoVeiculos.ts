@@ -70,15 +70,24 @@ const BATERIA_KWH: Record<string, Record<string, number>> = {
 
 const normaliza = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 
-/** Bateria (kWh) do modelo cadastrado; null se o modelo não estiver na lista. */
-export function bateriaDoModelo(marca: string, modelo: string): number | null {
-  const chave = Object.keys(BATERIA_KWH).find((m) => normaliza(m) === normaliza(marca));
+/** Autonomia só no elétrico (km, Inmetro) dos modelos conhecidos */
+const AUTONOMIA_KM: Record<string, Record<string, number>> = {
+  Geely: { 'EX5 EM-i': 65, 'EX5 EM-i Pro': 65, 'EX5 EM-i Max': 65, 'EX5 EM-i Ultra': 112 },
+};
+
+function valorDoModelo(tabela: Record<string, Record<string, number>>, marca: string, modelo: string): number | null {
+  const chave = Object.keys(tabela).find((m) => normaliza(m) === normaliza(marca));
   if (!chave) return null;
   const alvo = normaliza(modelo);
-  const lista = Object.entries(BATERIA_KWH[chave]);
+  const lista = Object.entries(tabela[chave]);
   const exato = lista.find(([m]) => normaliza(m) === alvo);
   if (exato) return exato[1];
   // ex.: "EX5 EM-i Ultra 2026" -> o nome conhecido mais longo contido no digitado
   const contido = lista.filter(([m]) => (' ' + alvo + ' ').includes(' ' + normaliza(m) + ' ')).sort((a, b) => b[0].length - a[0].length)[0];
   return contido ? contido[1] : null;
 }
+
+/** Bateria (kWh) do modelo cadastrado; null se o modelo não estiver na lista. */
+export const bateriaDoModelo = (marca: string, modelo: string) => valorDoModelo(BATERIA_KWH, marca, modelo);
+/** Autonomia elétrica (km) do modelo cadastrado; null se o modelo não estiver na lista. */
+export const autonomiaDoModelo = (marca: string, modelo: string) => valorDoModelo(AUTONOMIA_KM, marca, modelo);

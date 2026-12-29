@@ -22,6 +22,7 @@ import { FormVeiculo } from '@/components/FormVeiculo';
 import { FormAbastecimento } from '@/components/FormAbastecimento';
 import { FormRecarga } from '@/components/FormRecarga';
 import ImportarRecibo from '@/components/ImportarRecibo';
+import { kmEletricoPorRecarga } from '@/lib/kmEletrico';
 import type { ReciboLido } from '@/lib/lerRecibo';
 import { LoginScreen } from '@/components/LoginScreen';
 import { AccessBlockedScreen, BlockReason } from '@/components/AccessBlockedScreen';
@@ -522,6 +523,13 @@ export default function HomePage() {
     });
   }, [baseFilteredRecargas, searchQuery, filterByPeriod, selectedPeriodDate]);
 
+  // Km no elétrico (estimativa): calculado com todas as recargas e somado só no que está filtrado
+  const kmEletrico = useMemo(() => kmEletricoPorRecarga(recargas, veiculos), [recargas, veiculos]);
+  const totalKmEletrico = useMemo(() => {
+    const comKm = filteredRecargas.filter((r) => kmEletrico.has(r.id));
+    return comKm.length ? comKm.reduce((acc, r) => acc + kmEletrico.get(r.id)!, 0) : null;
+  }, [filteredRecargas, kmEletrico]);
+
   // Recargas da Academia
   const recargasAcademia = useMemo(() => {
     return filteredRecargas.filter((r) => r.academia === true);
@@ -628,10 +636,14 @@ export default function HomePage() {
       if (currentEmail) updatePayload.user_email = currentEmail;
       if ('bateria_kwh' in data) updatePayload.bateria_kwh = data.bateria_kwh ?? null;
 
+      // só manda a autonomia se foi digitada ou se a coluna já existe no banco
+      if (data.autonomia_eletrica || veiculos.some((v) => 'autonomia_eletrica' in v)) updatePayload.autonomia_eletrica = data.autonomia_eletrica ?? null;
+
       let { error } = await supabase
         .from('ge_veiculos')
         .update(updatePayload)
         .eq('placa', data.placa as string);
+      if (error && /autonomia_eletrica/.test(error.message)) throw new Error('Falta rodar o SQL da coluna "autonomia_eletrica" no Supabase. Deixe a autonomia em branco para salvar o resto.');
       // banco ainda sem a coluna da bateria: salva o resto
       if (error && /bateria_kwh/.test(error.message)) {
         delete updatePayload.bateria_kwh;
@@ -654,7 +666,10 @@ export default function HomePage() {
         bateria_kwh: data.bateria_kwh ?? null,
       };
 
+      if (data.autonomia_eletrica) insertPayload.autonomia_eletrica = data.autonomia_eletrica;
+
       let { error } = await supabase.from('ge_veiculos').insert([insertPayload]);
+      if (error && /autonomia_eletrica/.test(error.message)) throw new Error('Falta rodar o SQL da coluna "autonomia_eletrica" no Supabase. Deixe a autonomia em branco para salvar o resto.');
       if (error && /bateria_kwh/.test(error.message)) {
         delete insertPayload.bateria_kwh;
         ({ error } = await supabase.from('ge_veiculos').insert([insertPayload]));
@@ -1281,6 +1296,11 @@ export default function HomePage() {
                         <p className="text-[11px] text-slate-500">
                           {formatNumber(totalKwaEnergia, 1)} kWh recarregados
                         </p>
+                        {totalKmEletrico !== null && (
+                          <p className="text-[11px] font-bold text-blue-600 dark:text-blue-400" title="Estimativa pela queda da bateria entre as recargas">
+                            ≈ {formatNumber(totalKmEletrico, 0, 0)} km no elétrico
+                          </p>
+                        )}
                       </div>
                       )}
 
@@ -1507,6 +1527,7 @@ export default function HomePage() {
                   <HierarquiaAnoMes
                     mode="energia"
                     recargas={filteredRecargas}
+                    kmEletrico={kmEletrico}
                     onEditRecarga={(item) => {
                       setRechargeToEdit(item);
                       setIsRechargeModalOpen(true);

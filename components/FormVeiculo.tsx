@@ -1,7 +1,7 @@
 'use client';
 
 import ComboInput from './ComboInput';
-import { MARCAS_VEICULOS, modelosDaMarca, bateriaDoModelo } from '@/lib/catalogoVeiculos';
+import { MARCAS_VEICULOS, modelosDaMarca, bateriaDoModelo, autonomiaDoModelo } from '@/lib/catalogoVeiculos';
 import React, { useState, useEffect } from 'react';
 import { Veiculo } from '@/types/database';
 import {
@@ -51,6 +51,7 @@ export function FormVeiculo({
   const [ativo, setAtivo] = useState(true);
   const [bateria, setBateria] = useState('');
   const [bateriaManual, setBateriaManual] = useState(false);
+  const [autonomia, setAutonomia] = useState(''); // vazio = a do modelo
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showConfirmDelete, setShowConfirmDelete] = useState(false);
@@ -83,6 +84,7 @@ export function FormVeiculo({
         setAtivo(veiculoToEdit.ativo !== false);
         setBateria(veiculoToEdit.bateria_kwh ? String(veiculoToEdit.bateria_kwh).replace('.', ',') : '');
         setBateriaManual(Boolean(veiculoToEdit.bateria_kwh));
+        setAutonomia(veiculoToEdit.autonomia_eletrica ? String(veiculoToEdit.autonomia_eletrica).replace('.', ',') : '');
       } else {
         setPlaca('');
         setMarca('');
@@ -93,6 +95,7 @@ export function FormVeiculo({
         setAtivo(true);
         setBateria('');
         setBateriaManual(false);
+        setAutonomia('');
       }
       setError(null);
       setShowConfirmDelete(false);
@@ -103,6 +106,7 @@ export function FormVeiculo({
 
   // bateria sugerida pelo modelo (até o usuário digitar outra)
   const bateriaSugerida = bateriaDoModelo(marca, modelo);
+  const autonomiaSugerida = autonomiaDoModelo(marca, modelo);
   useEffect(() => {
     if (!bateriaManual) setBateria(bateriaSugerida ? String(bateriaSugerida).replace('.', ',') : '');
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -175,6 +179,7 @@ export function FormVeiculo({
           tem_academia: temCarregamento && temAcademia,
           tem_carregamento: temCarregamento,
           ativo,
+          autonomia_eletrica: temCarregamento && parseFloat(autonomia.replace(',', '.')) > 0 ? parseFloat(autonomia.replace(',', '.')) : null,
           bateria_kwh: temCarregamento && parseFloat(bateria.replace(',', '.')) > 0 ? parseFloat(bateria.replace(',', '.')) : null,
         },
         isEdit
@@ -469,6 +474,27 @@ export function FormVeiculo({
                 {bateriaSugerida && !bateriaManual
                   ? 'Preenchida pelo modelo. Usada para calcular quanta energia o carro tinha em cada recarga.'
                   : 'Capacidade útil da bateria. Usada para calcular quanta energia o carro tinha em cada recarga.'}
+              </p>
+            </div>
+          )}
+
+          {temCarregamento && (
+            <div className="space-y-1">
+              <label htmlFor="autonomia-eletrica" className="text-[11px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                Autonomia no elétrico (km)
+              </label>
+              <input
+                id="autonomia-eletrica"
+                type="text"
+                inputMode="decimal"
+                placeholder={autonomiaSugerida ? `${autonomiaSugerida} (do modelo)` : 'Ex: 112'}
+                value={autonomia}
+                onChange={(e) => setAutonomia(e.target.value)}
+                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-[#2a2a2a] bg-slate-50/50 dark:bg-[#1f1f1f] text-slate-900 dark:text-slate-100 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-[#bef264]"
+              />
+              <p className="text-[10px] text-slate-400">
+                Quantos km ele faz com a bateria cheia, sem gasolina. Usada para estimar os km rodados no elétrico.
+                {autonomiaSugerida ? ' Em branco, usa a do modelo (Inmetro).' : ''}
               </p>
             </div>
           )}
