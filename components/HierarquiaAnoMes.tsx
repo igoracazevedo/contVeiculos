@@ -12,6 +12,7 @@ import {
   parseDate,
 } from '@/lib/utils';
 import { MiniMapa } from './MiniMapa';
+import type { TrechoKm } from '@/lib/kmEletrico';
 import {
   ChevronDown,
   ChevronRight,
@@ -31,6 +32,8 @@ interface HierarquiaAnoMesProps {
   recargas?: Recarga[];
   /** Km estimados no elétrico antes de cada recarga (id -> km) */
   kmEletrico?: Map<string, number>;
+  /** Conferência com o odômetro (id -> trecho) */
+  trechosKm?: Map<string, TrechoKm>;
   onEditAbastecimento?: (item: Abastecimento) => void;
   onDeleteAbastecimento?: (id: string) => void;
   onEditRecarga?: (item: Recarga) => void;
@@ -60,6 +63,7 @@ export function HierarquiaAnoMes({
   abastecimentos = [],
   recargas = [],
   kmEletrico,
+  trechosKm,
   onEditAbastecimento,
   onDeleteAbastecimento,
   onEditRecarga,
@@ -579,6 +583,23 @@ export function HierarquiaAnoMes({
                                   {mode === 'energia' && kmEletrico?.has(item.id) && (
                                     <p className="text-[11px] text-slate-500">
                                       ≈ {formatNumber(kmEletrico.get(item.id)!, 0, 0)} km no elétrico desde a recarga anterior
+                                    </p>
+                                  )}
+                                  {mode === 'energia' && !!item.km && (
+                                    <p className="text-[11px] text-slate-500">
+                                      Odômetro: {formatNumber(item.km, 0, 0)} km
+                                      {(() => {
+                                        const t = trechosKm?.get(item.id);
+                                        if (!t) return null;
+                                        const [total, eletrico] = [Math.round(t.total), Math.round(t.eletrico)];
+                                        return (
+                                          <span className="block text-slate-700 dark:text-slate-300">
+                                            {eletrico <= total
+                                              ? `Rodou ${total} km desde o último KM: ≈ ${eletrico} no elétrico e ${total - eletrico} na gasolina`
+                                              : `Rodou ${total} km desde o último KM, menos que os ${eletrico} estimados no elétrico: a autonomia do cadastro está alta para este trecho`}
+                                          </span>
+                                        );
+                                      })()}
                                     </p>
                                   )}
 

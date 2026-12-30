@@ -29,3 +29,36 @@ export function kmEletricoPorRecarga(recargas: Recarga[], veiculos: Veiculo[]): 
   }
   return km;
 }
+
+export interface TrechoKm {
+  /** Km rodados pelo odômetro desde a recarga anterior com KM */
+  total: number;
+  /** Estimativa no elétrico no mesmo trecho */
+  eletrico: number;
+}
+
+/**
+ * Confere a estimativa com o odômetro (id da recarga -> trecho). Só entre duas recargas com KM;
+ * as recargas sem KM no meio entram na soma do elétrico.
+ */
+export function trechosPorOdometro(recargas: Recarga[], kmEletrico: Map<string, number>): Map<string, TrechoKm> {
+  const trechos = new Map<string, TrechoKm>();
+  for (const placa of Array.from(new Set(recargas.map((r) => r.placa)))) {
+    const doCarro = recargas
+      .filter((r) => r.placa === placa)
+      .map((r) => ({ r, t: parseDate(r.data_hora || r.data).getTime() }))
+      .sort((a, b) => a.t - b.t);
+    let kmAnterior: number | null = null;
+    let eletrico: number | null = 0; // null = faltou estimativa em alguma recarga do trecho
+    for (const { r } of doCarro) {
+      const parte = kmEletrico.get(r.id);
+      eletrico = eletrico === null || parte === undefined ? null : eletrico + parte;
+      const km = Number(r.km) || 0;
+      if (!km) continue;
+      if (kmAnterior !== null && eletrico !== null && km > kmAnterior) trechos.set(r.id, { total: km - kmAnterior, eletrico });
+      kmAnterior = km;
+      eletrico = 0;
+    }
+  }
+  return trechos;
+}

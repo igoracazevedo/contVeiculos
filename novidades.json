@@ -1,5 +1,13 @@
 [
   {
+    "versao": "0.11.0",
+    "data": "2026-12-30",
+    "itens": [
+      "Novo campo opcional na recarga: KM do odômetro.",
+      "Com o KM em duas recargas, o app mostra quantos km foram no elétrico e quantos na gasolina, e avisa se a estimativa passar do que o carro rodou."
+    ]
+  },
+  {
     "versao": "0.10.1",
     "data": "2026-12-29",
     "itens": [

@@ -22,7 +22,7 @@ import { FormVeiculo } from '@/components/FormVeiculo';
 import { FormAbastecimento } from '@/components/FormAbastecimento';
 import { FormRecarga } from '@/components/FormRecarga';
 import ImportarRecibo from '@/components/ImportarRecibo';
-import { kmEletricoPorRecarga } from '@/lib/kmEletrico';
+import { kmEletricoPorRecarga, trechosPorOdometro } from '@/lib/kmEletrico';
 import type { ReciboLido } from '@/lib/lerRecibo';
 import { LoginScreen } from '@/components/LoginScreen';
 import { AccessBlockedScreen, BlockReason } from '@/components/AccessBlockedScreen';
@@ -525,6 +525,7 @@ export default function HomePage() {
 
   // Km no elétrico (estimativa): calculado com todas as recargas e somado só no que está filtrado
   const kmEletrico = useMemo(() => kmEletricoPorRecarga(recargas, veiculos), [recargas, veiculos]);
+  const trechosKm = useMemo(() => trechosPorOdometro(recargas, kmEletrico), [recargas, kmEletrico]);
   const totalKmEletrico = useMemo(() => {
     const comKm = filteredRecargas.filter((r) => kmEletrico.has(r.id));
     return comKm.length ? comKm.reduce((acc, r) => acc + kmEletrico.get(r.id)!, 0) : null;
@@ -768,12 +769,21 @@ export default function HomePage() {
       };
       if (currentEmail) updatePayload.user_email = currentEmail;
 
-      const { error } = await supabase
+      if (data.km || recargas.some((r) => 'km' in r)) updatePayload.km = data.km ?? null;
+
+      let { error } = await supabase
         .from('ge_recargas')
         .update(updatePayload)
         .eq('id', data.id);
+      // banco ainda sem a coluna do odômetro: salva o resto
+      const semKm = !!error && /'km'|\bkm\b.*column|column.*\bkm\b/.test(error.message);
+      if (semKm) {
+        delete updatePayload.km;
+        ({ error } = await supabase.from('ge_recargas').update(updatePayload).eq('id', data.id));
+      }
       if (error) throw error;
-      showToast('Recarga atualizada com sucesso!');
+      if (semKm) showToast('Recarga salva sem o KM: falta rodar o SQL da coluna "km" no Supabase.', 'error');
+      else showToast('Recarga atualizada com sucesso!');
     } else {
       const insertPayload: any = {
         placa: data.placa as string,
@@ -789,9 +799,17 @@ export default function HomePage() {
         user_id: currentUserId,
       };
 
-      const { error } = await supabase.from('ge_recargas').insert([insertPayload]);
+      if (data.km) insertPayload.km = data.km;
+
+      let { error } = await supabase.from('ge_recargas').insert([insertPayload]);
+      const semKm = !!error && /'km'|\bkm\b.*column|column.*\bkm\b/.test(error.message);
+      if (semKm) {
+        delete insertPayload.km;
+        ({ error } = await supabase.from('ge_recargas').insert([insertPayload]));
+      }
       if (error) throw error;
-      showToast('Recarga registrada com sucesso!');
+      if (semKm) showToast('Recarga salva sem o KM: falta rodar o SQL da coluna "km" no Supabase.', 'error');
+      else showToast('Recarga registrada com sucesso!');
     }
     await fetchData(true);
   };
@@ -1529,6 +1547,7 @@ export default function HomePage() {
                     mode="energia"
                     recargas={filteredRecargas}
                     kmEletrico={kmEletrico}
+                    trechosKm={trechosKm}
                     onEditRecarga={(item) => {
                       setRechargeToEdit(item);
                       setIsRechargeModalOpen(true);

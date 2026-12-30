@@ -53,6 +53,7 @@ export function FormRecarga({
   const [kwa, setKwa] = useState<string>('');
   const [valorMasked, setValorMasked] = useState<string>('');
   const [local, setLocal] = useState('');
+  const [km, setKm] = useState('');
   const [academia, setAcademia] = useState(false);
   // % inicial calculada pela energia recebida (até o usuário digitar a dele)
   const [inicialManual, setInicialManual] = useState(false);
@@ -87,6 +88,7 @@ export function FormRecarga({
             : ''
         );
         setLocal(recargaToEdit.local || '');
+        setKm(recargaToEdit.km ? String(recargaToEdit.km) : '');
         setAcademia(Boolean(recargaToEdit.academia));
         setInicialManual(true);
       } else {
@@ -101,6 +103,7 @@ export function FormRecarga({
         setKwa(recibo?.kwh ? String(recibo.kwh).replace('.', ',') : '');
         setValorMasked(recibo?.valor ? formatCurrencyMask(Math.round(recibo.valor * 100)) : '0,00');
         setLocal(recibo?.local || '');
+        setKm('');
         setAcademia(false);
       }
       setError(null);
@@ -214,6 +217,7 @@ export function FormRecarga({
           kwa: numKwa,
           valor: numValor,
           local: local.trim() || null,
+          km: Number(km.split(',')[0].replace(/\D/g, '')) || null,
           // Se o veículo não tiver academia habilitada, salva false
           academia: vehicleHasAcademia ? academia : false,
         },
@@ -406,6 +410,23 @@ export function FormRecarga({
                 </b>
               </p>
             </div>
+          </div>
+
+          {/* Odômetro (opcional) */}
+          <div className="space-y-1">
+            <label htmlFor="km-recarga" className="text-[11px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+              KM do odômetro (opcional)
+            </label>
+            <input
+              id="km-recarga"
+              type="text"
+              inputMode="numeric"
+              placeholder="Ex: 603"
+              value={km}
+              onChange={(e) => setKm(e.target.value)}
+              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-[#2a2a2a] bg-slate-50/50 dark:bg-[#1f1f1f] text-slate-900 dark:text-slate-100 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-[#bef264]"
+            />
+            <p className="text-[10px] text-slate-400">Com o KM em duas recargas, o app separa quanto foi no elétrico e quanto foi na gasolina.</p>
           </div>
 
           {/* Local da Recarga (input + datalist) */}

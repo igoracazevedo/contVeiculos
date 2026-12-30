@@ -15,3 +15,7 @@ notify pgrst, 'reload schema';
 -- 0.9.0: autonomia só no elétrico (km com a bateria cheia); vazio = a do modelo
 alter table public.ge_veiculos add column if not exists autonomia_eletrica numeric;
 notify pgrst, 'reload schema';
+
+-- 0.11.0: odômetro na recarga (opcional)
+alter table public.ge_recargas add column if not exists km numeric;
+notify pgrst, 'reload schema';

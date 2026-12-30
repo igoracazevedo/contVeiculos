@@ -63,6 +63,7 @@ export interface Recarga {
   perc_final: number;
   kwa: number;
   valor: number;
+  km?: number | null; // odômetro na recarga (opcional): separa os km na gasolina dos km no elétrico
   local?: string | null;
   academia: boolean;
   user_id?: string | null;
